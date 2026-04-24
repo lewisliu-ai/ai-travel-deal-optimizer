@@ -1,0 +1,654 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI Travel Deal Optimizer — Ship to Prod 2026</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter','system-ui','-apple-system','sans-serif'] }
+        }
+      }
+    }
+  </script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap');
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:        #080812;
+      --surface:   rgba(255,255,255,0.035);
+      --border:    rgba(255,255,255,0.08);
+      --purple:    #7c3aed;
+      --cyan:      #06b6d4;
+      --emerald:   #10b981;
+      --text:      #f1f5f9;
+      --muted:     #64748b;
+    }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      background: var(--bg);
+      font-family: 'Inter', system-ui, sans-serif;
+      color: var(--text);
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* ── Background ── */
+    .bg-grid {
+      position: fixed; inset: 0; z-index: 0; pointer-events: none;
+      background-image:
+        linear-gradient(rgba(124,58,237,.04) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(124,58,237,.04) 1px, transparent 1px);
+      background-size: 48px 48px;
+    }
+    .orb {
+      position: fixed; border-radius: 50%;
+      filter: blur(90px); pointer-events: none; opacity: .18;
+    }
+    .orb-1 { width:700px; height:700px; background:#7c3aed; top:-250px; right:-150px; }
+    .orb-2 { width:600px; height:600px; background:#0891b2; bottom:-250px; left:-150px; }
+    .orb-3 { width:400px; height:400px; background:#4f46e5; top:40%; left:40%; opacity:.07; }
+
+    /* ── Glass ── */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      transition: border-color .25s, box-shadow .25s;
+    }
+    .card:hover { border-color: rgba(255,255,255,.13); }
+
+    .card-winner {
+      background: rgba(124,58,237,.09);
+      border: 1px solid rgba(124,58,237,.45);
+      box-shadow: 0 0 40px rgba(124,58,237,.14), inset 0 0 40px rgba(124,58,237,.04);
+      border-radius: 16px;
+    }
+
+    /* ── Typography ── */
+    .gradient-text {
+      background: linear-gradient(135deg, #a78bfa 0%, #38bdf8 100%);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
+    }
+    .gradient-text-green {
+      background: linear-gradient(135deg, #34d399 0%, #06b6d4 100%);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
+    }
+
+    /* ── Buttons ── */
+    .btn-ai {
+      position: relative; overflow: hidden; cursor: pointer;
+      background: linear-gradient(135deg, #7c3aed 0%, #2563eb 100%);
+      border: 1px solid rgba(124,58,237,.6);
+      border-radius: 14px; padding: 16px 40px;
+      font-weight: 700; font-size: 17px; color: #fff;
+      transition: transform .25s, box-shadow .25s;
+    }
+    .btn-ai::after {
+      content: ''; position: absolute; inset: 0;
+      background: linear-gradient(135deg, #9333ea 0%, #3b82f6 100%);
+      opacity: 0; transition: opacity .25s;
+    }
+    .btn-ai:hover { transform: translateY(-2px); box-shadow: 0 0 50px rgba(124,58,237,.5); }
+    .btn-ai:hover::after { opacity: 1; }
+    .btn-ai span { position: relative; z-index: 1; }
+
+    .btn-stripe {
+      cursor: pointer;
+      background: linear-gradient(135deg, #059669 0%, #0891b2 100%);
+      border: 1px solid rgba(16,185,129,.4);
+      border-radius: 10px; padding: 11px 22px;
+      font-weight: 600; font-size: 14px; color: #fff;
+      transition: transform .2s, box-shadow .2s;
+    }
+    .btn-stripe:hover { transform: translateY(-1px); box-shadow: 0 0 30px rgba(16,185,129,.35); }
+
+    /* ── Badge ── */
+    .badge {
+      display: inline-flex; align-items: center;
+      padding: 3px 10px; border-radius: 20px;
+      font-size: 11px; font-weight: 700; letter-spacing: .6px;
+    }
+
+    /* ── Code ── */
+    .code-block {
+      background: #07070f;
+      border: 1px solid rgba(255,255,255,.07);
+      border-radius: 12px;
+      font-family: 'JetBrains Mono','Fira Code','Cascadia Code','Menlo',monospace;
+      font-size: 12.5px; line-height: 1.7;
+      padding: 20px 24px; overflow-x: auto;
+    }
+    .json-key    { color: #93c5fd; }
+    .json-string { color: #86efac; }
+    .json-num    { color: #fcd34d; }
+    .json-bool   { color: #f9a8d4; }
+    .json-null   { color: #94a3b8; }
+    .json-punc   { color: #64748b; }
+
+    /* ── Spinner ── */
+    .spinner {
+      width: 44px; height: 44px;
+      border: 3px solid rgba(124,58,237,.2);
+      border-top-color: #7c3aed;
+      border-radius: 50%;
+      animation: spin .75s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ── Typing dots ── */
+    .dot { display: inline-block; animation: blink 1.4s ease-in-out infinite; }
+    .dot:nth-child(2) { animation-delay: .18s; }
+    .dot:nth-child(3) { animation-delay: .36s; }
+    @keyframes blink { 0%,80%,100% { opacity:.1; } 40% { opacity:1; } }
+
+    /* ── Progress shimmer ── */
+    .shimmer {
+      background: linear-gradient(90deg, #7c3aed 0%, #38bdf8 50%, #7c3aed 100%);
+      background-size: 200% 100%;
+      animation: shimmer 1.6s linear infinite;
+    }
+    @keyframes shimmer {
+      0%   { background-position: 200% center; }
+      100% { background-position: -200% center; }
+    }
+
+    /* ── Reveal animations ── */
+    @keyframes slideUp {
+      from { opacity: 0; transform: translateY(28px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; }
+      to   { opacity: 1; }
+    }
+    .anim-slide { opacity: 0; animation: slideUp .55s ease-out forwards; }
+    .anim-fade  { opacity: 0; animation: fadeIn  .45s ease-out forwards; }
+    .d1 { animation-delay: .05s; }
+    .d2 { animation-delay: .18s; }
+    .d3 { animation-delay: .31s; }
+    .d4 { animation-delay: .44s; }
+    .d5 { animation-delay: .57s; }
+
+    /* ── Table ── */
+    table { border-collapse: separate; border-spacing: 0; width: 100%; }
+    th { background: rgba(124,58,237,.1); color: var(--muted); font-size: 11px;
+         letter-spacing: .7px; text-transform: uppercase; font-weight: 600; padding: 12px 16px; }
+    th:first-child { border-radius: 8px 0 0 8px; }
+    th:last-child  { border-radius: 0 8px 8px 0; }
+    td { padding: 12px 16px; border-bottom: 1px solid rgba(255,255,255,.04); font-size: 13.5px; }
+    tr:last-child td { border-bottom: none; }
+    tr:hover td { background: rgba(255,255,255,.025); }
+    .row-winner td { background: rgba(124,58,237,.08); }
+    .row-elim  td { opacity: .45; }
+
+    /* ── Scrollbar ── */
+    ::-webkit-scrollbar { width: 5px; height: 5px; }
+    ::-webkit-scrollbar-track { background: #07070f; }
+    ::-webkit-scrollbar-thumb { background: rgba(124,58,237,.4); border-radius: 3px; }
+
+    /* ── Glow pulse on winner card ── */
+    @keyframes glowPulse {
+      0%, 100% { box-shadow: 0 0 30px rgba(124,58,237,.12), inset 0 0 30px rgba(124,58,237,.04); }
+      50%       { box-shadow: 0 0 55px rgba(124,58,237,.22), inset 0 0 40px rgba(124,58,237,.07); }
+    }
+    .card-winner { animation: glowPulse 3s ease-in-out infinite; }
+
+    /* ── Flight card hover ── */
+    .flight-card { transition: transform .2s, box-shadow .2s; }
+    .flight-card:hover { transform: translateY(-3px); }
+
+    /* ── Stripe success ── */
+    .success-bar {
+      background: rgba(16,185,129,.08);
+      border: 1px solid rgba(16,185,129,.35);
+      border-radius: 14px; padding: 22px 28px;
+    }
+  </style>
+</head>
+<body>
+
+<!-- Background layers -->
+<div class="bg-grid"></div>
+<div class="orb orb-1"></div>
+<div class="orb orb-2"></div>
+<div class="orb orb-3"></div>
+
+<div class="relative z-10 max-w-6xl mx-auto px-5 py-14">
+
+  <!-- ══ HERO ══════════════════════════════════════════════ -->
+  <header class="text-center mb-14">
+    <div class="inline-flex items-center gap-2 px-4 py-2 card text-slate-400 text-xs font-medium mb-7 tracking-wide uppercase">
+      <span class="w-2 h-2 rounded-full bg-emerald-400" style="animation:glowPulse 2s infinite;"></span>
+      Ship to Prod 2026 &nbsp;·&nbsp; Solo Build by Liu
+    </div>
+
+    <h1 class="text-6xl font-extrabold leading-tight mb-4 tracking-tight">
+      <span class="gradient-text">AI Travel Deal</span><br>
+      <span class="text-white">Optimizer</span>
+    </h1>
+
+    <p class="text-slate-400 text-lg max-w-2xl mx-auto leading-relaxed mb-7">
+      Claude AI analyzes 5 flights across price, duration, stops, miles &amp; refundability —
+      then generates an <strong class="text-slate-300">ACP / Stripe</strong> checkout payload in real time.
+    </p>
+
+    <div class="inline-flex items-center gap-3 px-5 py-2.5 card text-slate-300 text-sm font-mono">
+      <span>✈️</span>
+      <span class="font-semibold">SFO → JFK</span>
+      <span class="text-slate-700">·</span>
+      <span>April 30, 2026</span>
+      <span class="text-slate-700">·</span>
+      <span>1 Passenger</span>
+    </div>
+  </header>
+
+  <!-- ══ TECH BADGES ═══════════════════════════════════════ -->
+  <div class="flex flex-wrap justify-center gap-2.5 mb-14">
+    <span class="badge card text-slate-300" style="padding:6px 14px;font-size:11.5px;">🧠 Claude 3.5 Sonnet</span>
+    <span class="badge card text-slate-300" style="padding:6px 14px;font-size:11.5px;">🐠 TinyFish Browser Scraper</span>
+    <span class="badge card text-slate-300" style="padding:6px 14px;font-size:11.5px;">💳 ACP · Stripe 2026-01-30</span>
+    <span class="badge card text-slate-300" style="padding:6px 14px;font-size:11.5px;">⚡ Real-time AI Reasoning</span>
+    <span class="badge card text-slate-300" style="padding:6px 14px;font-size:11.5px;">🐍 Python 3 · Jupyter</span>
+  </div>
+
+  <!-- ══ SECTION LABEL ══════════════════════════════════════ -->
+  <div class="flex items-center gap-4 mb-6">
+    <span class="text-slate-700 font-mono text-sm">01</span>
+    <h2 class="text-base font-semibold text-slate-300 tracking-wide uppercase" style="font-size:12px;letter-spacing:1px;">Available Flights</h2>
+    <div class="flex-1 h-px" style="background:linear-gradient(90deg,rgba(255,255,255,.07),transparent);"></div>
+  </div>
+
+  <!-- ══ FLIGHT CARDS ═══════════════════════════════════════ -->
+  <div class="grid gap-4 mb-12" style="grid-template-columns:repeat(auto-fit,minmax(180px,1fr));" id="flights-grid"></div>
+
+  <!-- ══ CTA ════════════════════════════════════════════════ -->
+  <div class="text-center mb-14" id="cta-section">
+    <button class="btn-ai" id="run-btn" onclick="runAnalysis()">
+      <span>🧠 &nbsp;Run AI Analysis</span>
+    </button>
+    <p class="text-slate-600 text-sm mt-3">
+      Claude evaluates all 5 flights across 5 dimensions simultaneously
+    </p>
+  </div>
+
+  <!-- ══ LOADING ════════════════════════════════════════════ -->
+  <div id="loading" class="hidden text-center mb-14">
+    <div class="card inline-flex flex-col items-center gap-7 px-20 py-14">
+      <div class="spinner"></div>
+      <div>
+        <p class="text-white font-semibold text-xl mb-1.5">
+          Claude is thinking<span class="dot">.</span><span class="dot">.</span><span class="dot">.</span>
+        </p>
+        <p class="text-slate-500 text-sm">Analyzing price · duration · stops · miles · refundability</p>
+      </div>
+      <div class="w-72 h-1 rounded-full overflow-hidden" style="background:rgba(255,255,255,.07);">
+        <div class="h-full shimmer rounded-full" id="prog" style="width:0%;transition:width 1.35s cubic-bezier(.4,0,.2,1);"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══ RESULTS (hidden until analysis runs) ══════════════ -->
+  <div id="results" class="hidden space-y-8">
+
+    <!-- Winner card -->
+    <div class="card-winner p-8 anim-slide d1">
+      <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6 mb-8">
+        <div>
+          <div class="badge mb-3" style="background:rgba(16,185,129,.15);border:1px solid rgba(16,185,129,.4);color:#34d399;padding:5px 12px;">
+            ✓ &nbsp;AI RECOMMENDATION
+          </div>
+          <h2 class="text-4xl font-extrabold text-white tracking-tight mb-1">🏆 Delta Airlines</h2>
+          <p class="text-slate-400">Best value flight &nbsp;·&nbsp; SFO → JFK &nbsp;·&nbsp; Departs 10:30 AM</p>
+        </div>
+        <div class="text-right shrink-0">
+          <div class="text-6xl font-extrabold gradient-text leading-none">$214</div>
+          <div class="text-slate-500 text-sm mt-1.5">per person</div>
+          <div class="badge mt-3" style="background:rgba(124,58,237,.18);border:1px solid rgba(124,58,237,.5);color:#a78bfa;padding:5px 12px;">
+            HIGH CONFIDENCE
+          </div>
+        </div>
+      </div>
+
+      <!-- Key stats -->
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-8">
+        <div class="text-center py-4 px-3 rounded-xl" style="background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.06);">
+          <div class="text-2xl font-bold text-white">5h 55m</div>
+          <div class="text-xs text-slate-500 mt-1.5 uppercase tracking-wider">Duration</div>
+        </div>
+        <div class="text-center py-4 px-3 rounded-xl" style="background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.06);">
+          <div class="text-2xl font-bold text-emerald-400">Nonstop</div>
+          <div class="text-xs text-slate-500 mt-1.5 uppercase tracking-wider">Stops</div>
+        </div>
+        <div class="text-center py-4 px-3 rounded-xl" style="background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.06);">
+          <div class="text-2xl font-bold text-emerald-400">4,200</div>
+          <div class="text-xs text-slate-500 mt-1.5 uppercase tracking-wider">Miles Earned</div>
+        </div>
+        <div class="text-center py-4 px-3 rounded-xl" style="background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.06);">
+          <div class="text-2xl font-bold text-emerald-400">Yes ✓</div>
+          <div class="text-xs text-slate-500 mt-1.5 uppercase tracking-wider">Refundable</div>
+        </div>
+      </div>
+
+      <!-- JSON output -->
+      <div>
+        <div class="flex items-center gap-2.5 mb-3">
+          <div class="w-2 h-2 rounded-full bg-violet-400"></div>
+          <span class="text-xs text-slate-600 font-mono uppercase tracking-widest">Claude Output · JSON</span>
+        </div>
+        <div class="code-block" id="json-output"></div>
+      </div>
+    </div>
+
+    <!-- Comparison table -->
+    <div class="card p-8 anim-slide d2">
+      <div class="flex items-center gap-4 mb-6">
+        <span class="text-slate-700 font-mono text-sm">02</span>
+        <h3 class="text-xl font-bold text-white">
+          <span class="gradient-text">Full Comparison</span>
+        </h3>
+        <span class="text-slate-600 text-sm">— why Delta wins</span>
+      </div>
+
+      <div class="overflow-x-auto rounded-xl" style="border:1px solid rgba(255,255,255,.06);">
+        <table>
+          <thead>
+            <tr>
+              <th class="text-left">Airline</th>
+              <th class="text-right">Price</th>
+              <th class="text-center">Stops</th>
+              <th class="text-right">Duration</th>
+              <th class="text-right">Miles</th>
+              <th class="text-center">Refundable</th>
+              <th class="text-left">Verdict</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr class="row-elim">
+              <td class="text-slate-500 line-through">Spirit</td>
+              <td class="text-right text-slate-500 line-through">$89</td>
+              <td class="text-center"><span class="badge" style="background:rgba(239,68,68,.12);border:1px solid rgba(239,68,68,.3);color:#f87171;">2 stops</span></td>
+              <td class="text-right text-slate-500">9h 40m</td>
+              <td class="text-right text-slate-600">—</td>
+              <td class="text-center text-red-500">✕</td>
+              <td class="text-slate-600 text-xs">False bargain — red-eye, zero miles</td>
+            </tr>
+            <tr>
+              <td class="text-slate-400">Southwest</td>
+              <td class="text-right text-slate-300">$159</td>
+              <td class="text-center"><span class="badge" style="background:rgba(234,179,8,.12);border:1px solid rgba(234,179,8,.3);color:#fbbf24;">1 stop</span></td>
+              <td class="text-right text-slate-400">6h 50m</td>
+              <td class="text-right text-slate-400">2,400</td>
+              <td class="text-center text-red-400">✕</td>
+              <td class="text-slate-500 text-xs">One stop, no flexibility</td>
+            </tr>
+            <tr>
+              <td class="text-slate-300">United</td>
+              <td class="text-right text-slate-300">$189</td>
+              <td class="text-center"><span class="badge" style="background:rgba(16,185,129,.12);border:1px solid rgba(16,185,129,.3);color:#34d399;">Direct</span></td>
+              <td class="text-right text-slate-300">5h 45m</td>
+              <td class="text-right text-slate-300">3,100</td>
+              <td class="text-center text-red-400">✕</td>
+              <td class="text-slate-400 text-xs">Runner-up — no refund</td>
+            </tr>
+            <tr class="row-winner">
+              <td class="font-bold text-white">Delta ✦</td>
+              <td class="text-right font-bold" style="color:#a78bfa;">$214</td>
+              <td class="text-center"><span class="badge" style="background:rgba(16,185,129,.15);border:1px solid rgba(16,185,129,.4);color:#34d399;">Direct</span></td>
+              <td class="text-right font-semibold text-white">5h 55m</td>
+              <td class="text-right font-semibold text-emerald-400">4,200</td>
+              <td class="text-center text-emerald-400 text-base">✓</td>
+              <td class="font-semibold text-emerald-400 text-xs">🏆 BEST VALUE</td>
+            </tr>
+            <tr>
+              <td class="text-slate-300">Alaska</td>
+              <td class="text-right text-slate-300">$231</td>
+              <td class="text-center"><span class="badge" style="background:rgba(16,185,129,.12);border:1px solid rgba(16,185,129,.3);color:#34d399;">Direct</span></td>
+              <td class="text-right text-slate-300">5h 38m</td>
+              <td class="text-right text-slate-300">5,500</td>
+              <td class="text-center text-emerald-400">✓</td>
+              <td class="text-slate-500 text-xs">Top miles, $17 more for 17 fewer min</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Trade-off cards -->
+      <div class="grid sm:grid-cols-3 gap-4 mt-6">
+        <div class="p-5 rounded-xl" style="background:rgba(239,68,68,.07);border:1px solid rgba(239,68,68,.18);">
+          <div class="text-red-400 font-semibold text-sm mb-2">❌ vs Spirit ($89)</div>
+          <p class="text-slate-400 text-xs leading-relaxed">2 stops, 9h 40m, zero miles, 11:45 PM red-eye. The cheapest price hides the worst total cost.</p>
+        </div>
+        <div class="p-5 rounded-xl" style="background:rgba(234,179,8,.07);border:1px solid rgba(234,179,8,.18);">
+          <div class="text-yellow-400 font-semibold text-sm mb-2">⚠️ vs United ($189)</div>
+          <p class="text-slate-400 text-xs leading-relaxed">$25 less but zero refundability and 1,100 fewer miles. Delta's $25 premium buys real optionality.</p>
+        </div>
+        <div class="p-5 rounded-xl" style="background:rgba(59,130,246,.07);border:1px solid rgba(59,130,246,.18);">
+          <div class="text-blue-400 font-semibold text-sm mb-2">⚠️ vs Alaska ($231)</div>
+          <p class="text-slate-400 text-xs leading-relaxed">$17 more for only 17 fewer minutes and 1,300 extra miles. Diminishing returns — not worth it.</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- ACP payload -->
+    <div class="card p-8 anim-slide d3">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
+        <div>
+          <div class="flex items-center gap-4 mb-1">
+            <span class="text-slate-700 font-mono text-sm">03</span>
+            <h3 class="text-xl font-bold text-white">ACP Checkout Payload</h3>
+          </div>
+          <p class="text-slate-500 text-sm ml-8">
+            OpenAI + Stripe Agentic Commerce Protocol &nbsp;·&nbsp; spec <code class="text-slate-400">2026-01-30</code>
+          </p>
+        </div>
+        <button class="btn-stripe shrink-0" onclick="triggerCheckout()">
+          💳 &nbsp;Generate Stripe Checkout
+        </button>
+      </div>
+
+      <div class="code-block" id="acp-output"></div>
+    </div>
+
+    <!-- Stripe success panel -->
+    <div id="stripe-panel" class="hidden anim-slide d1">
+      <div class="success-bar">
+        <div class="flex items-center gap-4 mb-5">
+          <div class="w-10 h-10 rounded-full flex items-center justify-center flex-shrink-0 text-emerald-400 text-lg font-bold"
+               style="background:rgba(16,185,129,.15);border:1px solid rgba(16,185,129,.35);">✓</div>
+          <div>
+            <div class="text-white font-bold text-base">Checkout session created</div>
+            <div class="text-slate-500 text-xs mt-0.5">ACP payload dispatched &nbsp;·&nbsp; Stripe handler ready &nbsp;·&nbsp; PSP: stripe</div>
+          </div>
+          <div class="ml-auto badge" style="background:rgba(16,185,129,.12);border:1px solid rgba(16,185,129,.4);color:#10b981;padding:5px 12px;">
+            LIVE DEMO
+          </div>
+        </div>
+        <div class="grid grid-cols-3 sm:grid-cols-5 gap-4">
+          <div class="text-center p-3 rounded-lg" style="background:rgba(255,255,255,.04);">
+            <div class="text-emerald-400 font-bold text-lg">$214.00</div>
+            <div class="text-slate-600 text-xs mt-1">Charge</div>
+          </div>
+          <div class="text-center p-3 rounded-lg" style="background:rgba(255,255,255,.04);">
+            <div class="text-white font-bold">Delta</div>
+            <div class="text-slate-600 text-xs mt-1">Airline</div>
+          </div>
+          <div class="text-center p-3 rounded-lg" style="background:rgba(255,255,255,.04);">
+            <div class="text-white font-bold">USD</div>
+            <div class="text-slate-600 text-xs mt-1">Currency</div>
+          </div>
+          <div class="text-center p-3 rounded-lg" style="background:rgba(255,255,255,.04);">
+            <div class="text-slate-300 font-mono text-xs">cs_demo_3xK9…</div>
+            <div class="text-slate-600 text-xs mt-1">Session ID</div>
+          </div>
+          <div class="text-center p-3 rounded-lg" style="background:rgba(255,255,255,.04);">
+            <div class="text-white font-bold">Stripe</div>
+            <div class="text-slate-600 text-xs mt-1">PSP</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Footer -->
+    <div class="text-center py-8 anim-fade d5">
+      <div class="text-slate-700 text-xs tracking-widest uppercase mb-2">Built for</div>
+      <div class="text-slate-500 text-sm">
+        Ship to Prod 2026 &nbsp;·&nbsp; Claude (Anthropic) &nbsp;·&nbsp; TinyFish &nbsp;·&nbsp; ACP / Stripe
+      </div>
+    </div>
+
+  </div><!-- /results -->
+</div><!-- /container -->
+
+<script>
+  // ── Data ──────────────────────────────────────────────────
+  const flights = [
+    { airline:"United",    price:189, stops:0, dur:"5h 45m", miles:3100, refundable:false, depart:"8:00 AM"  },
+    { airline:"Delta",     price:214, stops:0, dur:"5h 55m", miles:4200, refundable:true,  depart:"10:30 AM", winner:true },
+    { airline:"Southwest", price:159, stops:1, dur:"6h 50m", miles:2400, refundable:false, depart:"6:15 AM"  },
+    { airline:"Alaska",    price:231, stops:0, dur:"5h 38m", miles:5500, refundable:true,  depart:"12:00 PM" },
+    { airline:"Spirit",    price:89,  stops:2, dur:"9h 40m", miles:0,    refundable:false, depart:"11:45 PM", elim:true },
+  ];
+
+  const decision = {
+    best_airline: "Delta",
+    reasoning: "Delta at $214 hits every priority the traveler stated: the only direct, fully-refundable option under $230, earning 4,200 miles — 35% more than United for just $25 extra. Refundability directly serves the flexibility need, and a 5h 55m nonstop satisfies the time constraint without the diminishing-returns premium of Alaska.",
+    saved_vs_alternative: "Skipped Spirit ($89) — 2 stops, 9h 40m, zero miles, and an 11:45 PM red-eye make it a false bargain. Chose Delta over United ($189) because $25 more buys full refundability + 1,100 bonus miles. Alaska ($231) earns more miles but costs $17 extra for only 17 fewer minutes of flight — marginal gain, not worth it.",
+    confidence: "high"
+  };
+
+  const acpPayload = {
+    protocol: "acp",
+    version: "2026-01-30",
+    agent_id: "travel-deal-optimizer-v1",
+    checkout_session: {
+      items: [{
+        id: "flight-delta-sfo-jfk",
+        name: "Delta SFO → JFK (10:30 AM)",
+        unit_price_cents: 21400,
+        currency: "USD",
+        quantity: 1,
+        metadata: {
+          airline: "Delta",
+          duration_min: 355,
+          stops: 0,
+          miles_earned: 4200,
+          refundable: true
+        }
+      }],
+      capabilities: {
+        payment: {
+          handlers: [{
+            id: "card_tokenized",
+            name: "dev.acp.tokenized.card",
+            version: "2026-01-22",
+            requires_delegate_payment: true,
+            psp: "stripe",
+            accepted_brands: ["visa","mastercard","amex"]
+          }]
+        }
+      },
+      created_at: "2026-04-24T22:49:30.328463+00:00"
+    }
+  };
+
+  // ── Render flight cards ────────────────────────────────────
+  const logos = { United:"🔵", Delta:"🔴", Southwest:"🟡", Alaska:"🔷", Spirit:"🟢" };
+  const grid = document.getElementById("flights-grid");
+
+  flights.forEach(f => {
+    const el = document.createElement("div");
+    el.className = "flight-card p-5 rounded-2xl " + (f.winner ? "card-winner" : f.elim ? "card" : "card");
+    if (f.elim) el.style.opacity = ".55";
+
+    const stopColor = f.stops === 0 ? "#34d399" : f.stops === 1 ? "#fbbf24" : "#f87171";
+    const stopLabel = f.stops === 0 ? "Nonstop ✓" : f.stops + " stop" + (f.stops > 1 ? "s" : "");
+
+    el.innerHTML = `
+      <div class="flex items-start justify-between mb-4">
+        <div>
+          ${f.winner ? `<div class="badge mb-2" style="background:rgba(124,58,237,.2);border:1px solid rgba(124,58,237,.5);color:#a78bfa;font-size:10px;padding:3px 9px;">🏆 BEST VALUE</div>` : ""}
+          ${f.elim   ? `<div class="badge mb-2" style="background:rgba(239,68,68,.1);border:1px solid rgba(239,68,68,.3);color:#f87171;font-size:10px;padding:3px 9px;">ELIMINATED</div>` : ""}
+          <div class="font-semibold text-slate-200 text-sm">${logos[f.airline]} ${f.airline}</div>
+          <div class="text-slate-600 text-xs mt-0.5">${f.depart}</div>
+        </div>
+        <div class="text-2xl font-extrabold ${f.winner ? "gradient-text" : "text-white"}">${f.price === 89 ? '<span style="text-decoration:line-through;opacity:.5;font-size:.8em;">$89</span>' : "$" + f.price}</div>
+      </div>
+      <div class="space-y-2 text-xs">
+        <div class="flex justify-between">
+          <span class="text-slate-600">Duration</span>
+          <span class="text-slate-300">${f.dur}</span>
+        </div>
+        <div class="flex justify-between">
+          <span class="text-slate-600">Stops</span>
+          <span style="color:${stopColor};">${stopLabel}</span>
+        </div>
+        <div class="flex justify-between">
+          <span class="text-slate-600">Miles</span>
+          <span class="${f.miles > 0 ? "text-slate-300" : "text-slate-700"}">${f.miles > 0 ? f.miles.toLocaleString() : "—"}</span>
+        </div>
+        <div class="flex justify-between">
+          <span class="text-slate-600">Refundable</span>
+          <span class="${f.refundable ? "text-emerald-400" : "text-red-400"}">${f.refundable ? "Yes ✓" : "No"}</span>
+        </div>
+      </div>
+    `;
+    grid.appendChild(el);
+  });
+
+  // ── JSON syntax highlighter ───────────────────────────────
+  function highlight(obj) {
+    const raw = JSON.stringify(obj, null, 2);
+    return raw
+      .replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;")
+      .replace(
+        /("(\\u[\dA-Fa-f]{4}|\\[^u]|[^\\"])*"(\s*:)?|\b(true|false|null)\b|-?\d+(?:\.\d*)?(?:[eE][+\-]?\d+)?|[{}\[\],])/g,
+        m => {
+          if (/^[{}\[\],]$/.test(m)) return `<span class="json-punc">${m}</span>`;
+          if (/^"/.test(m)) return /:$/.test(m) ? `<span class="json-key">${m}</span>` : `<span class="json-string">${m}</span>`;
+          if (/true|false/.test(m))  return `<span class="json-bool">${m}</span>`;
+          if (/null/.test(m))        return `<span class="json-null">${m}</span>`;
+          return `<span class="json-num">${m}</span>`;
+        }
+      );
+  }
+
+  // ── Run analysis ──────────────────────────────────────────
+  function runAnalysis() {
+    document.getElementById("run-btn").style.display = "none";
+    document.querySelector("#cta-section p").style.display = "none";
+    document.getElementById("loading").classList.remove("hidden");
+
+    // kick progress bar
+    requestAnimationFrame(() => {
+      document.getElementById("prog").style.width = "100%";
+    });
+
+    setTimeout(() => {
+      document.getElementById("loading").classList.add("hidden");
+      const r = document.getElementById("results");
+      r.classList.remove("hidden");
+
+      document.getElementById("json-output").innerHTML = `<pre>${highlight(decision)}</pre>`;
+      document.getElementById("acp-output").innerHTML  = `<pre>${highlight(acpPayload)}</pre>`;
+
+      setTimeout(() => r.scrollIntoView({ behavior:"smooth", block:"start" }), 80);
+    }, 1500);
+  }
+
+  // ── Stripe checkout ───────────────────────────────────────
+  function triggerCheckout() {
+    const panel = document.getElementById("stripe-panel");
+    panel.classList.remove("hidden");
+    setTimeout(() => panel.scrollIntoView({ behavior:"smooth", block:"nearest" }), 80);
+  }
+</script>
+</body>
+</html>
